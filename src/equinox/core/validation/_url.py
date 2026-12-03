@@ -113,7 +113,7 @@ def _check_injection_payloads(url: str) -> None:
     if codes:
         _logger.warning(
             "URL validation failed: injection payload detected",
-            extra={"codes": sorted(codes)},
+            extra={"payload": {"codes": sorted(codes)}},
         )
         raise ValidationError(
             f"URL contains potentially malicious content ({', '.join(sorted(codes))})",
