@@ -1,0 +1,76 @@
+name: Release Promotion (master)
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+env:
+  PYTHON_DEFAULT: "3.11"
+
+jobs:
+  version-bump:
+    name: Bump Version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Fetch full history for git operations
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_DEFAULT }}
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Compute new version
+        id: version
+        run: |
+          # Read master version
+          MASTER_VERSION=$(grep -E "^__version__ =" src/equinox/__init__.py | awk -F'= ' '{print $2}' | tr -d '"')
+
+          # Read dev version from dev branch
+          DEV_VERSION=$(git show refs/heads/dev:src/equinox/__init__.py | grep -E "^__version__ =" | awk -F'= ' '{print $2}' | tr -d '"')
+
+          # Parse versions
+          MASTER_MAJOR=$(echo $MASTER_VERSION | cut -d. -f1)
+          MASTER_MINOR=$(echo $MASTER_VERSION | cut -d. -f2)
+          MASTER_PATCH=$(echo $MASTER_VERSION | cut -d. -f3)
+
+          DEV_MAJOR=$(echo $DEV_VERSION | cut -d. -f1)
+          DEV_MINOR=$(echo $DEV_VERSION | cut -d. -f2)
+          DEV_PATCH=$(echo $DEV_VERSION | cut -d. -f3)
+
+          # Compare versions
+          if [[ $(echo "$DEV_VERSION > $MASTER_VERSION" | bc -l) -eq 1 ]]; then
+              NEW_VERSION=$DEV_VERSION
+          elif [[ $(echo "$DEV_VERSION == $MASTER_VERSION" | bc -l) -eq 1 ]]; then
+              NEW_VERSION=$(echo "$MASTER_VERSION" | awk -F. -v p=$MASTER_PATCH '{print $1"."$2"."($p+1)}')
+          else
+              NEW_VERSION=$MASTER_VERSION
+          fi
+
+          echo "NEW_VERSION=$NEW_VERSION" >> $GITHUB_OUTPUT
+          echo "MASTER_VERSION=$MASTER_VERSION" >> $GITHUB_OUTPUT
+          echo "DEV_VERSION=$DEV_VERSION" >> $GITHUB_OUTPUT
+
+      - name: Update version in __init__.py
+        run: |
+          sed -i "s/__version__ = \"[0-9.]*/__version__ = \"${{ steps.version.outputs.NEW_VERSION }}\"/" src/equinox/__init__.py
+          git config user.name "Hermes"
+          git config user.email "dev@equinox.dev"
+          git add src/equinox/__init__.py
+          git commit -m "chore(release): bump version to ${{ steps.version.outputs.NEW_VERSION }}"
+          git push origin master
+
+      - name: Create and push tag
+        run: |
+          git tag -a "v${{ steps.version.outputs.NEW_VERSION }}" -m "Version ${{ steps.version.outputs.NEW_VERSION }}"
+          git push origin master --tags
