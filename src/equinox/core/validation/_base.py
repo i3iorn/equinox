@@ -7,11 +7,14 @@ and shared assertion helpers (_Guards).
 from __future__ import annotations
 
 import re
+import logging
 from typing import Any
 
 from equinox.core.exceptions import ValidationError
 
 __all__ = ["VALID_HTTP_METHODS", "_Limits", "_Patterns", "_Guards"]
+
+_logger = logging.getLogger(__name__)
 
 #: Canonical set of allowed HTTP verbs.
 VALID_HTTP_METHODS: frozenset[str] = frozenset(
@@ -115,12 +118,31 @@ class _Guards:
     @staticmethod
     def check_crlf(value: str, field_name: str) -> None:
         """Raise ``ValidationError`` if *value* contains CR or LF characters."""
-        if "\r" in value or "\n" in value:
-            raise ValidationError(f"{field_name} contains invalid characters (CRLF)")
+        for char, label in (("\r", "CR"), ("\n", "LF")):
+            idx = value.find(char)
+            if idx != -1:
+                start = max(0, idx - 10)
+                end = min(len(value), idx + 11)
+                context = value[start:end]
+                _logger.warning(
+                    "%s contains invalid characters (%s) at index %d: %r",
+                    field_name,
+                    label,
+                    idx,
+                    context,
+                )
+                raise ValidationError(f"{field_name} contains invalid characters (CRLF)")
 
     @staticmethod
     def check_xss_url(value: str, field_name: str) -> None:
         """Raise ``ValidationError`` if *value* matches a URL-context XSS pattern."""
         for rx in _Patterns.XSS_URL:
-            if rx.search(value):
+            match = rx.search(value)
+            if match:
+                _logger.warning(
+                    "%s matched XSS pattern %r — triggering substring %r",
+                    field_name,
+                    rx.pattern,
+                    match.group(0),
+                )
                 raise ValidationError(f"{field_name} contains potentially malicious content")
