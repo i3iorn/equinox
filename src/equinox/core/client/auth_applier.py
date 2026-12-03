@@ -120,11 +120,13 @@ class AuthApplier:
                 "Applying auth strategy: %s",
                 type(strategy).__name__,
                 extra={
-                    "strategy_type": type(strategy).__name__,
-                    "request_url": redact_url(request.url),
-                    "request_method": request.method,
-                    "proxy": proxy or "none",
-                    "verify_ssl": verify_ssl,
+                    "payload": {
+                        "strategy_type": type(strategy).__name__,
+                        "request_url": redact_url(request.url),
+                        "request_method": request.method,
+                        "proxy": proxy or "none",
+                        "verify_ssl": verify_ssl,
+                    },
                 },
             )
         try:
@@ -165,11 +167,13 @@ class AuthApplier:
             type(exc).__name__,
             safe_msg,
             extra={
-                "strategy_type": type(strategy).__name__,
-                "error_type": type(exc).__name__,
-                "error_message": safe_msg,
-                "error_details": getattr(exc, "details", None),
-                "proxy": proxy or "none",
+                "payload": {
+                    "strategy_type": type(strategy).__name__,
+                    "error_type": type(exc).__name__,
+                    "error_message": safe_msg,
+                    "error_details": getattr(exc, "details", None),
+                    "proxy": proxy or "none",
+                },
             },
         )
         details = {"strategy": type(strategy).__name__}

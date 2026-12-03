@@ -193,11 +193,13 @@ def _log_refresh_start(
     logger.debug(
         "Initiating OAuth2 token refresh",
         extra={
-            "token_url": redact_url(auth.token_url),
-            "grant_type": grant_data.get("grant_type"),
-            "client_id": auth.client_id or "anonymous",
-            "proxy": proxy or "default",
             "verify_ssl": verify_ssl if verify_ssl is not None else "default",
+            "payload": {
+                "token_url": redact_url(auth.token_url),
+                "grant_type": grant_data.get("grant_type"),
+                "client_id": auth.client_id or "anonymous",
+                "proxy": proxy or "default",
+            },
         },
     )
 
@@ -206,8 +208,10 @@ def _log_refresh_success(auth: Any) -> None:
     logger.info(
         "OAuth2 token successfully refreshed",
         extra={
-            "token_url": redact_url(auth.token_url),
-            "expires_at": auth.expires_at.isoformat() if auth.expires_at else None,
+            "payload": {
+                "token_url": redact_url(auth.token_url),
+                "expires_at": auth.expires_at.isoformat() if auth.expires_at else None,
+            },
         },
     )
 
@@ -220,10 +224,12 @@ def _use_cached_token_within_grace_period(auth: Any, refresh_error: AuthError) -
         str(refresh_error),
         _GRACE_PERIOD_SECONDS,
         extra={
-            "token_url": redact_url(auth.token_url),
             "error_type": type(refresh_error).__name__,
-            "grace_period_seconds": _GRACE_PERIOD_SECONDS,
-            "cached_token_expiry": auth.expires_at.isoformat() if auth.expires_at else None,
+            "payload": {
+                "token_url": redact_url(auth.token_url),
+                "grace_period_seconds": _GRACE_PERIOD_SECONDS,
+                "cached_token_expiry": auth.expires_at.isoformat() if auth.expires_at else None,
+            },
         },
     )
     auth._audit.log_event(
@@ -238,9 +244,11 @@ def _log_refresh_failure(auth: Any, refresh_error: AuthError) -> None:
     logger.error(
         "OAuth2 token refresh failed and no valid cached token available",
         extra={
-            "token_url": redact_url(auth.token_url),
-            "error": str(refresh_error),
-            "error_details": getattr(refresh_error, "details", {}),
+            "payload": {
+                "token_url": redact_url(auth.token_url),
+                "error": str(refresh_error),
+                "error_details": getattr(refresh_error, "details", {}),
+            },
         },
     )
 
@@ -308,16 +316,18 @@ def _log_token_request_diagnostics(
     logger.debug(
         "OAuth2 token request diagnostics",
         extra={
-            "token_url": redact_url(auth.token_url),
-            "token_auth": auth.token_auth,
-            "grant_type": body.get("grant_type"),
-            "has_authorization_header": "Authorization" in headers,
-            "body_has_client_id": "client_id" in body,
-            "body_has_client_secret": "client_secret" in body,
-            "client_id_present": client_id_diag["is_present"],
-            "client_id_has_outer_whitespace": client_id_diag["has_outer_whitespace"],
-            "client_secret_present": client_secret_diag["is_present"],
-            "client_secret_has_outer_whitespace": client_secret_diag["has_outer_whitespace"],
+            "payload": {
+                "token_url": redact_url(auth.token_url),
+                "token_auth": auth.token_auth,
+                "grant_type": body.get("grant_type"),
+                "has_authorization_header": "Authorization" in headers,
+                "body_has_client_id": "client_id" in body,
+                "body_has_client_secret": "client_secret" in body,
+                "client_id_present": client_id_diag["is_present"],
+                "client_id_has_outer_whitespace": client_id_diag["has_outer_whitespace"],
+                "client_secret_present": client_secret_diag["is_present"],
+                "client_secret_has_outer_whitespace": client_secret_diag["has_outer_whitespace"],
+            },
         },
     )
     if client_id_diag["has_outer_whitespace"] or client_secret_diag["has_outer_whitespace"]:

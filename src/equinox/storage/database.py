@@ -277,9 +277,11 @@ class Database:
                         self.db_path,
                         str(exc),
                         extra={
-                            "path": str(self.db_path),
-                            "is_locked": is_locked,
-                            "attempts": attempt + 1,
+                            "payload": {
+                                "path": str(self.db_path),
+                                "is_locked": is_locked,
+                                "attempts": attempt + 1,
+                            },
                         },
                     )
                     raise StorageError(

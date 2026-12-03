@@ -155,11 +155,13 @@ class RequestPipeline:
                 extra={
                     "error_type": type(error).__name__,
                     "error_message": str(error),
-                    "request_method": request.method,
-                    "request_url": redact_url(request.url),
                     "request_id": request.correlation_id,
-                    "error_details": getattr(error, "details", None),
-                    "audit_tag": audit_tag,
+                    "payload": {
+                        "request_method": request.method,
+                        "request_url": redact_url(request.url),
+                        "error_details": getattr(error, "details", None),
+                        "audit_tag": audit_tag,
+                    },
                 },
             )
 
@@ -184,10 +186,12 @@ class RequestPipeline:
                 extra={
                     "error_type": type(error).__name__,
                     "error_message": str(error),
-                    "request_url": redact_url(request.url),
-                    "request_method": request.method,
                     "request_id": request.correlation_id,
-                    "error_details": getattr(error, "details", None),
+                    "payload": {
+                        "request_url": redact_url(request.url),
+                        "request_method": request.method,
+                        "error_details": getattr(error, "details", None),
+                    },
                 },
             )
             self._emit_error(request, error, type(error).__name__, str(error))
@@ -201,9 +205,11 @@ class RequestPipeline:
                     exc_type.__name__,
                     extra={
                         "error_type": type(error).__name__,
-                        "handler_type": exc_type.__name__,
-                        "request_url": redact_url(request.url),
                         "request_id": request.correlation_id,
+                        "payload": {
+                            "handler_type": exc_type.__name__,
+                            "request_url": redact_url(request.url),
+                        },
                     },
                 )
                 result: _HandlerResult = handler_fn(error, request)
@@ -225,9 +231,11 @@ class RequestPipeline:
             extra={
                 "error_type": exc_name,
                 "error_message": safe_msg,
-                "request_url": redact_url(request.url),
                 "request_id": request.correlation_id,
-                "error_details": getattr(error, "details", None),
+                "payload": {
+                    "request_url": redact_url(request.url),
+                    "error_details": getattr(error, "details", None),
+                },
             },
         )
         fallback = RequestError(
@@ -268,9 +276,11 @@ class RequestPipeline:
             logger.debug(
                 "RequestPipeline.execute: starting",
                 extra={
-                    "request_method": request.method,
-                    "request_url": redact_url(request.url),
                     "request_id": request.correlation_id,
+                    "payload": {
+                        "request_method": request.method,
+                        "request_url": redact_url(request.url),
+                    },
                 },
             )
         try:
@@ -295,11 +305,13 @@ class RequestPipeline:
                     response.status_code,
                     response.elapsed,
                     extra={
-                        "request_method": request.method,
                         "status_code": response.status_code,
-                        "elapsed_seconds": response.elapsed,
-                        "request_url": redact_url(request.url),
                         "request_id": request.correlation_id,
+                        "payload": {
+                            "request_method": request.method,
+                            "elapsed_seconds": response.elapsed,
+                            "request_url": redact_url(request.url),
+                        },
                     },
                 )
             return response
@@ -313,9 +325,11 @@ class RequestPipeline:
                     extra={
                         "error_type": type(exc).__name__,
                         "error_message": redact_body(str(exc), max_length=200),
-                        "request_url": redact_url(request.url),
-                        "request_method": request.method,
                         "request_id": request.correlation_id,
+                        "payload": {
+                            "request_url": redact_url(request.url),
+                            "request_method": request.method,
+                        },
                     },
                 )
             self._handle_error(request, exc)
@@ -332,8 +346,10 @@ class RequestPipeline:
                     extra={
                         "error_type": exc_name,
                         "error_message": safe_msg,
-                        "request_url": redact_url(request.url),
                         "request_id": request.correlation_id,
+                        "payload": {
+                            "request_url": redact_url(request.url),
+                        },
                     },
                 )
             raise SuppressedRequestError(
