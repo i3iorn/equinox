@@ -27,7 +27,7 @@ class StructuredLogger:
         }
 
         message = json.dumps(data, ensure_ascii=False, default=str)
-        self.logger.log(level, message, extra=data)
+        self.logger.log(level, message, extra={"payload": data})
 
 
 class RequestResponseLogger:

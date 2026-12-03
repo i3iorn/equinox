@@ -136,9 +136,11 @@ def decrypt_token_to_bytes(
             "Failed to decrypt %s: ciphertext is invalid or corrupted",
             field_name,
             extra={
-                "field": field_name,
-                "ciphertext_length": len(ciphertext),
-                "error": type(exc).__name__,
+                "payload": {
+                    "field": field_name,
+                    "ciphertext_length": len(ciphertext),
+                    "error": type(exc).__name__,
+                },
             },
         )
         raise SecurityError(
@@ -156,7 +158,12 @@ def decrypt_token_to_bytes(
             "Unexpected error decrypting %s: %s",
             field_name,
             str(exc),
-            extra={"field": field_name, "error": str(exc)},
+            extra={
+                "payload": {
+                    "field": field_name,
+                    "error": str(exc),
+                },
+            },
             exc_info=True,
         )
         raise SecurityError(
@@ -173,7 +180,12 @@ def decode_utf8(plaintext_bytes: bytes, field_name: str) -> str:
         logger.error(
             "Failed to decode decrypted %s as UTF-8",
             field_name,
-            extra={"field": field_name, "error": str(exc)},
+            extra={
+                "payload": {
+                    "field": field_name,
+                    "error": str(exc),
+                },
+            },
         )
         raise SecurityError(
             f"Decrypted {field_name} is not valid UTF-8. Data may be corrupted.",

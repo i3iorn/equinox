@@ -27,7 +27,7 @@ def log_gui_event(
         "timestamp": utc_now().isoformat(),
         "payload": payload or {},
     }
-    logger.log(level, json.dumps(data, ensure_ascii=False), extra=data)
+    logger.log(level, json.dumps(data, ensure_ascii=False), extra={"payload": data})
 
 
 def notify_log_panel(log_panel: Any, method: str, *args: Any) -> None:

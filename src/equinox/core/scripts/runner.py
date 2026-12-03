@@ -127,8 +127,10 @@ class ScriptRunner:
         logger.debug(
             "Running pre-request script",
             extra={
-                "script_length": len(script),
-                "session_var_count": len(session_vars),
+                "payload": {
+                    "script_length": len(script),
+                    "session_var_count": len(session_vars),
+                },
             },
         )
         result = cls._run(script, {"request": dict(request_dict)}, session_vars, "<pre_script>")
@@ -146,8 +148,10 @@ class ScriptRunner:
         logger.debug(
             "Running post-response script",
             extra={
-                "script_length": len(script),
-                "session_var_count": len(session_vars),
+                "payload": {
+                    "script_length": len(script),
+                    "session_var_count": len(session_vars),
+                },
             },
         )
         result = cls._run(script, {"response": dict(response_dict)}, session_vars, "<post_script>")

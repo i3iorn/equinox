@@ -307,7 +307,9 @@ class HTTPClient:
             "HTTPClient._execute_single_attempt: completed",
             extra={
                 "status_code": response.status_code,
-                "elapsed_seconds": response.elapsed,
+                "payload": {
+                    "elapsed_seconds": response.elapsed,
+                },
             },
         )
         return response
@@ -323,8 +325,10 @@ class HTTPClient:
                 extra={
                     "request_method": request.method,
                     "request_url": redact_url(request.url),
-                    "max_retries": self.MAX_RETRIES,
-                    "max_http_retries": self.MAX_HTTP_RETRIES,
+                    "payload": {
+                        "max_retries": self.MAX_RETRIES,
+                        "max_http_retries": self.MAX_HTTP_RETRIES,
+                    },
                 },
             )
         response = self._retry_policy.execute_with_http_overload(
@@ -336,8 +340,10 @@ class HTTPClient:
             logger.info(
                 "HTTPClient._dispatch_with_retries: completed with retries",
                 extra={
-                    "retry_summary": retry_summary,
                     "status_code": response.status_code,
+                    "payload": {
+                        "retry_summary": retry_summary,
+                    },
                 },
             )
             response.retry_summary = retry_summary
@@ -420,9 +426,11 @@ class HTTPClient:
                     "url": redact_url(request.url),
                     "auth_type": type(effective_auth).__name__ if effective_auth else "none",
                     "verify_ssl": request.verify_ssl if hasattr(request, "verify_ssl") else True,
-                    "proxy": self.proxy or "none",
-                    "active_requests": self._concurrency.active,
-                    "max_concurrent": self.max_concurrent_requests,
+                    "payload": {
+                        "proxy": self.proxy or "none",
+                        "active_requests": self._concurrency.active,
+                        "max_concurrent": self.max_concurrent_requests,
+                    },
                 },
             )
 

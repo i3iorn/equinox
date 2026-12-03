@@ -158,10 +158,12 @@ class PluginManager:
         logger.warning(
             "Plugin hook failure",
             extra={
-                "plugin": plugin_name,
-                "hook": hook_name,
-                "error": error_text,
                 "error_type": type(exc).__name__,
+                "payload": {
+                    "plugin": plugin_name,
+                    "hook": hook_name,
+                    "error": error_text,
+                },
             },
         )
         _audit.log_plugin_event(

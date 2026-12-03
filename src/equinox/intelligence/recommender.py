@@ -438,9 +438,11 @@ class Recommender:
             logger.debug(
                 "recommender_candidates_skipped_missing_netloc",
                 extra={
-                    "operation": "recommender_candidates",
                     "method": enriched_request.get("method", ""),
-                    "successful_only": bool(successful_only),
+                    "payload": {
+                        "operation": "recommender_candidates",
+                        "successful_only": bool(successful_only),
+                    },
                 },
             )
             return []
@@ -460,11 +462,13 @@ class Recommender:
             logger.warning(
                 "recommender_candidate_query_failed",
                 extra={
-                    "operation": "recommender_candidates",
                     "method": enriched_request.get("method", ""),
-                    "url_prefix": url_prefix,
-                    "limit": self.max_candidates,
-                    "successful_only": bool(successful_only),
+                    "payload": {
+                        "operation": "recommender_candidates",
+                        "url_prefix": url_prefix,
+                        "limit": self.max_candidates,
+                        "successful_only": bool(successful_only),
+                    },
                 },
                 exc_info=True,
             )
@@ -672,9 +676,11 @@ class Recommender:
         logger.debug(
             "recommender_generated_suggestions",
             extra={
-                "operation": "recommender_suggestions",
                 "method": str(new_request.get("method") or "").upper(),
-                "suggestion_count": len(suggestions),
-                "top_n": top_n,
+                "payload": {
+                    "operation": "recommender_suggestions",
+                    "suggestion_count": len(suggestions),
+                    "top_n": top_n,
+                },
             },
         )

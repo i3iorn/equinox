@@ -141,13 +141,21 @@ class _UrlValidator:
         if len(url) > _Limits.MAX_URL_LENGTH:
             _logger.warning(
                 "URL validation failed: exceeds max length",
-                extra={"length": len(url), "max_length": _Limits.MAX_URL_LENGTH},
+                extra={
+                    "payload": {
+                        "length": len(url),
+                        "max_length": _Limits.MAX_URL_LENGTH,
+                    },
+                },
             )
             raise ValidationError(f"URL exceeds maximum length of {_Limits.MAX_URL_LENGTH}")
 
         _check_injection_payloads(url)
 
-        _logger.debug("URL validation passed", extra={"url_length": len(url)})
+        _logger.debug(
+            "URL validation passed",
+            extra={"payload": {"url_length": len(url)}},
+        )
         return url
 
     @classmethod
@@ -189,7 +197,12 @@ class _UrlValidator:
         except URLpError as exc:
             _logger.warning(
                 "URL parsing failed via urlps",
-                extra={"error": str(exc), "url_length": len(candidate)},
+                extra={
+                    "payload": {
+                        "error": str(exc),
+                        "url_length": len(candidate),
+                    },
+                },
             )
             raise ValidationError(f"Invalid URL format: {exc}") from exc
 
@@ -201,7 +214,12 @@ class _UrlValidator:
         if scheme not in cls.VALID_SCHEMES:
             _logger.warning(
                 "URL validation failed: invalid scheme",
-                extra={"scheme": scheme, "allowed_schemes": sorted(cls.VALID_SCHEMES)},
+                extra={
+                    "payload": {
+                        "scheme": scheme,
+                        "allowed_schemes": sorted(cls.VALID_SCHEMES),
+                    },
+                },
             )
             raise ValidationError(
                 f"Invalid URL scheme '{scheme}'. Allowed: {', '.join(sorted(cls.VALID_SCHEMES))}",
@@ -216,7 +234,13 @@ class _UrlValidator:
 
         _logger.debug(
             "URL validation passed",
-            extra={"scheme": scheme, "host": hostname, "netloc": netloc},
+            extra={
+                "payload": {
+                    "scheme": scheme,
+                    "host": hostname,
+                    "netloc": netloc,
+                },
+            },
         )
         return url
 
@@ -244,6 +268,11 @@ def _enforce_security_policy(candidate: str, *, tolerate_dns_failure: bool) -> N
     except URLpError as exc:
         _logger.warning(
             "URL blocked by urlps security policy",
-            extra={"error": str(exc), "candidate": candidate},
+            extra={
+                "payload": {
+                    "error": str(exc),
+                    "candidate": candidate,
+                },
+            },
         )
         raise ValidationError(f"URL blocked by security policy: {exc}") from exc
