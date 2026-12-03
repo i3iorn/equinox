@@ -307,6 +307,7 @@ If your change is user-facing:
 1. Update or create a changelog file in `changelog/CHANGELOG_v*.md`
 2. Include your change in the relevant section (Features, Fixes, etc.)
 3. Reference related issue/PR numbers
+4. Your PR must pass the changelog check CI workflow — ensure a changelog file exists for the version declared in `src/equinox/__init__.py` and that its version matches.
 
 ---
 
