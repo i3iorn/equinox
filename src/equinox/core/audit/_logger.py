@@ -55,7 +55,7 @@ class AuditLogger:
             details: Additional event details (will be sanitized)
             user: User identifier
         """
-        # Create audit record
+        # Create audit record with version metadata
         record = {
             "timestamp": utc_now().isoformat() + "Z",
             "app_corr_id": get_app_corr_id(),
@@ -65,6 +65,10 @@ class AuditLogger:
             "message": message,
             "user": user or "system",
             "details": self._sanitize_details(details or {}),
+            # Version metadata for audit chain integrity
+            "record_version": 1,
+            "signature_algorithm": "NONE",
+            "key_id": None,
         }
 
         # Log as JSON

@@ -470,8 +470,13 @@ class TestCrypto:
 
     def test_temp_file_cleanup_on_replace_failure(self, tmp_path):
         key_file = tmp_path / ".key"
-        with patch("equinox.security.crypto.os.replace", side_effect=OSError("replace failed")):
-            with pytest.raises(OSError, match="replace failed"):
+        # Force both link (POSIX fast path) and replace (fallback) to fail so
+        # the temp file is never committed and must be cleaned up.
+        with (
+            patch("equinox.security.crypto.os.link", side_effect=OSError("link failed")),
+            patch("equinox.security.crypto.os.replace", side_effect=OSError("replace failed")),
+        ):
+            with pytest.raises(OSError):
                 get_or_create_raw_key(key_file)
         # Temp file should have been cleaned up
         tmp_file = key_file.with_suffix(".tmp")
