@@ -1,0 +1,13 @@
+# CODEOWNERS for i3iorn/equinox
+# Owners are reviewed per directory; the repo owner (i3iorn) is the fallback.
+*                       @i3iorn
+
+src/                   @i3iorn
+tests/                 @i3iorn
+.github/               @i3iorn
+docs/                  @i3iorn
+changelog/             @i3iorn
+scripts/               @i3iorn
+pyproject.toml         @i3iorn
+.clang-format           @i3iorn
+.pre-commit-config.yaml @i3iorn
