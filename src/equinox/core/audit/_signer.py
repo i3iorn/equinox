@@ -39,13 +39,23 @@ class AuditSigner:
         """Load or create the audit signing key from disk."""
         local = Path.home() / ".equinox" / ".audit_key"
         key_path = local if local.exists() else crypto.default_key_path()
+
         try:
             raw = crypto.get_or_create_raw_key(key_path)
+
+            if len(raw) < 32:
+                raise SecurityError("Audit master key has insufficient entropy")
+
+            return crypto.HKDF(
+                algorithm=crypto.hashes.SHA256(),
+                length=32,
+                salt=None,
+                info=b"equinox:audit-signing:v1",
+            ).derive(raw)
+
         except Exception as exc:
             logger.exception("Audit signing key generation failed")
             raise SecurityError("Failed to load audit signing key") from exc
-        # Derive a dedicated signing key from the raw key via HKDF-like hash.
-        return hashlib.sha256(raw + b"equinox-audit-signing-v1").digest()
 
     def sign(self, prev_signature: str, record_json: str) -> str:
         """Return the next signature in the chain.

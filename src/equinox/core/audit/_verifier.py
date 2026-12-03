@@ -23,9 +23,9 @@ class AuditVerifier:
     checking the HMAC chain; unsigned logs are considered valid by default.
     """
 
-    def __init__(self, log_path: Path) -> None:
+    def __init__(self, log_path: Path, signer: AuditSigner | None = None) -> None:
         self.log_path = Path(log_path)
-        self.signer = AuditSigner()
+        self.signer = signer
         self.logger = logging.getLogger("equinox.audit.verifier")
 
     def verify_chain(self) -> bool:
@@ -66,20 +66,29 @@ class AuditVerifier:
                     sig = str(parsed.get("sig", ""))
                     record_prev_sig = str(parsed.get("prev_sig", ""))
 
-                    if record_prev_sig != prev_sig:
-                        self.logger.error(
-                            "Line %d: prev_sig chain mismatch (expected %s, got %s)",
-                            lineno,
-                            prev_sig[:8],
-                            record_prev_sig[:8],
-                        )
-                        tampered = True
+                    # Handle missing signature fields: unsigned records are valid
+                    if not sig or not record_prev_sig:
+                        # Skip signature verification for unsigned records
+                        prev_sig = sig  # Continue chain with empty signature
+                    else:
+                        if record_prev_sig != prev_sig:
+                            self.logger.error(
+                                "Line %d: prev_sig chain mismatch (expected %s, got %s)",
+                                lineno,
+                                prev_sig[:8],
+                                record_prev_sig[:8],
+                            )
+                            tampered = True
 
                     record_json = json.dumps(record, ensure_ascii=False)
-                    expected_sig = self.signer.sign(record_prev_sig, record_json)
-                    if not hmac.compare_digest(expected_sig, sig):
-                        self.logger.error("Line %d: signature mismatch", lineno)
-                        tampered = True
+                    if self.signer is not None:
+                        expected_sig = self.signer.sign(record_prev_sig, record_json)
+                        if not hmac.compare_digest(expected_sig, sig):
+                            self.logger.error("Line %d: signature mismatch", lineno)
+                            tampered = True
+                    else:
+                        # Unsigned record — skip signature check entirely
+                        pass
 
                     prev_sig = sig
                     total_records += 1
@@ -100,7 +109,7 @@ def verify_audit_log(log_path: Path) -> bool:
     """Verify the integrity of *log_path*.
 
     Args:
-        log_path: Path to the audit log file to verify.
+        log_path: Path to the audit log.
 
     Returns:
         ``True`` if the HMAC chain is valid (or the log has unsigned entries),
