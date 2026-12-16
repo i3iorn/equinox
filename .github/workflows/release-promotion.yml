@@ -37,6 +37,13 @@ jobs:
         id: version
         run: |
           set -euo pipefail
+          # One self-contained script: GitHub interpolates dollar-brace
+          # expressions BEFORE the step runs, so a step cannot read its own
+          # outputs - the previous split version self-referenced the version
+          # step's outputs inside this same step and would have compared
+          # empty strings. Everything (git reads, tail-guard, decision)
+          # happens here and all outputs are written at once
+          # (actionlint-checked).
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import re
           import subprocess
@@ -58,31 +65,47 @@ jobs:
                   )
               return m.group(1)
 
-          print(f"MASTER_VERSION={read_version('HEAD')}")
-          print(f"DEV_VERSION={read_version('refs/remotes/origin/dev')}")
+          master = read_version("HEAD")
+          dev = read_version("refs/remotes/origin/dev")
+          subject = subprocess.run(
+              ["git", "log", "-1", "--format=%s"],
+              check=True, capture_output=True, text=True,
+          ).stdout.strip()
+
+          promote, decision, new_version, skip_reason = "false", "", "", ""
+
+          if dev == master and subject.startswith("chore(release): bump version to"):
+              # Tail-guard: the bump commit produced by the previous run
+              # lands on master and re-triggers this workflow. Bumping again
+              # would cut a new release on every promotion forever.
+              skip_reason = "promotion-tail"
+          else:
+              # Decision lives in scripts/compare_versions.py (ROADMAP P1-3):
+              #   dev >  master -> promote dev's version
+              #   dev == master -> bump master patch +1
+              #   dev <  master -> FAIL (never silently no-op)
+              proc = subprocess.run(
+                  ["python3", "scripts/compare_versions.py", master, dev],
+                  capture_output=True, text=True,
+              )
+              if proc.returncode != 0:
+                  # compare_versions prints its own ::error:: annotation.
+                  raise SystemExit(proc.stderr or f"::error::compare_versions exited {proc.returncode}")
+              fields = dict(
+                  line.split("=", 1) for line in proc.stdout.splitlines() if "=" in line
+              )
+              decision = fields["DECISION"]
+              new_version = fields["NEW_VERSION"]
+              promote = "true"
+
+          print(f"MASTER_VERSION={master}")
+          print(f"DEV_VERSION={dev}")
+          print(f"DECISION={decision}")
+          print(f"NEW_VERSION={new_version}")
+          print(f"PROMOTE={promote}")
+          if skip_reason:
+              print(f"SKIP_REASON={skip_reason}")
           PY
-
-          MASTER_VERSION="${{ steps.version.outputs.MASTER_VERSION }}"
-          DEV_VERSION="${{ steps.version.outputs.DEV_VERSION }}"
-
-          # Tail-guard: the bump commit produced by the previous run also
-          # lands on master and re-triggers this workflow. At that point
-          # dev == master, and bumping again would cut a new release on
-          # every promotion forever - recognize the tail and stop.
-          HEAD_SUBJECT=$(git log -1 --format=%s)
-          if [[ "$DEV_VERSION" == "$MASTER_VERSION" && "$HEAD_SUBJECT" == "chore(release): bump version to"* ]]; then
-            echo "PROMOTE=false" >> "$GITHUB_OUTPUT"
-            echo "SKIP_REASON=promotion-tail" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Decision lives in scripts/compare_versions.py (ROADMAP P1-3):
-          #   dev >  master -> promote dev's version
-          #   dev == master -> bump master patch +1
-          #   dev <  master -> FAIL (never silently no-op)
-          # The script emits DECISION=/NEW_VERSION= lines and exits 3 on the
-          # failure path, printing its own ::error:: annotation.
-          python3 scripts/compare_versions.py "$MASTER_VERSION" "$DEV_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Report dry-run decision
         if: inputs.dry_run == true

@@ -164,7 +164,9 @@ jobs:
           elif [[ "$VERSION" == *-* ]]; then
             # Pre-release tags may fall back to the newest changelog: an rc
             # often shares its changelog with the upcoming stable release.
-            CHANGELOG_FILE=$(ls changelog/CHANGELOG_v*.md 2>/dev/null | sort -V | tail -1)
+            # find instead of ls to stay shellcheck-clean (SC2012) and to be
+            # safe against non-alphanumeric filenames.
+            CHANGELOG_FILE=$(find changelog -maxdepth 1 -name 'CHANGELOG_v*.md' | sort -V | tail -1)
             echo "Pre-release without its own changelog - falling back to $CHANGELOG_FILE"
           else
             # Stable tags must have their own entry: silently publishing a
@@ -173,9 +175,11 @@ jobs:
             echo "::error::missing changelog entry for ${GITHUB_REF_NAME}: $CHANGELOG_FILE"
             exit 1
           fi
-          echo "BODY<<CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
-          cat "$CHANGELOG_FILE" >> "$GITHUB_OUTPUT"
-          echo "CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
+          {
+            echo "BODY<<CHANGELOG_EOF"
+            cat "$CHANGELOG_FILE"
+            echo "CHANGELOG_EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         env:
