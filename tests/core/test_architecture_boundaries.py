@@ -40,7 +40,6 @@ def _imports(path: Path) -> list[str]:
 
 
 @_src_required
-@_src_required
 def test_request_service_modules_do_not_import_qt() -> None:
     requests_dir = _repo_root() / "src" / "equinox" / "application" / "requests"
     offenders = []
@@ -52,7 +51,6 @@ def test_request_service_modules_do_not_import_qt() -> None:
     assert not offenders, "Qt import leak in request services:\n" + "\n".join(offenders)
 
 
-@_src_required
 @_src_required
 def test_gui_boundary_modules_do_not_import_raw_storage_managers() -> None:
     root = _repo_root() / "src" / "equinox"
@@ -82,14 +80,12 @@ def test_gui_boundary_modules_do_not_import_raw_storage_managers() -> None:
 
 
 @_src_required
-@_src_required
 def test_collection_panel_does_not_reach_through_manager_db() -> None:
     actions_path = _repo_root() / "src" / "equinox" / "gui" / "collection_panel" / "actions.py"
     content = _read(actions_path)
     assert "mgr.db" not in content
 
 
-@_src_required
 @_src_required
 def test_plugin_modules_do_not_claim_hard_sandbox_isolation() -> None:
     plugin_manager = _repo_root() / "src" / "equinox" / "plugins" / "manager.py"
