@@ -126,7 +126,7 @@ Use `scripts/run_affected_tests.py` for fast local iteration. Before merge/relea
 
 ```bash
 # Type check everything
-mypy src tests
+mypy src
 
 # Type check specific module
 mypy src/equinox/core/validation/
@@ -385,7 +385,7 @@ runs the full pipeline below; `master` is release-only (see
 1. **Linting & Formatting:** ruff check, ruff format --check
 2. **Type Checking:** mypy (strict, via `pyproject.toml`'s `[tool.mypy]`)
 3. **Security:** bandit (skip `B102,B113,B318,B608` — see `.pre-commit-config.yaml`) + blocking dependency vulnerability scan (`scripts/check_dependency_vulnerabilities.py`)
-4. **Tests:** pytest with coverage (>= 87% required), matrix across Python 3.10/3.11/3.12
+4. **Tests:** pytest with coverage (>= 74% required), matrix across Python 3.10-3.14
 5. **Code Coverage:** reported in PR
 
 **Local CI simulation:**
@@ -420,8 +420,8 @@ pre-commit install
 pytest --no-cov -x                      # Fast test run
 pytest -vv -s tests/my_test.py          # Verbose with output
 pytest --cov=equinox --cov-report=html # Full coverage
-mypy src tests                          # Type check
-ruff check src/                         # Lint
+mypy src                                 # Type check
+ruff check src/ tests/                   # Lint
 ruff format src/ tests/                 # Format
 pre-commit run --all-files              # Full local CI
 

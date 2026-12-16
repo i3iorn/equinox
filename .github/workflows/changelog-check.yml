@@ -2,7 +2,12 @@ name: Changelog Check
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # Release-PR gate only: the changelog contract (file exists for
+    # __version__, non-empty, version-consistent) applies to PRs into
+    # master - i.e. the dev -> master promotion PR. Dev-bound feature PRs
+    # don't change the released version, and the check is trivially green
+    # for them.
+    branches: [master]
 
 jobs:
   changelog:

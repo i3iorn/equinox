@@ -114,7 +114,7 @@ git push origin feature/my-feature
 
 ## Testing Requirements
 
-- **Minimum coverage:** 87% (enforced by CI)
+- **Minimum coverage:** 74% (enforced by CI)
 - **Test location:** `tests/` mirrors `src/` structure
 - **Run locally:** `pytest --cov=equinox --cov-report=html`
 - **Security tests:** always test new validation/encryption code
@@ -200,7 +200,7 @@ trigger the separate release/publish workflow.
 GitHub Actions runs on every push to `dev`:
 
 1. **Pre-commit hooks:** ruff format, type checking, security scan
-2. **Tests:** full suite with ≥ 87% coverage requirement
+2. **Tests:** full suite with ≥ 74% coverage requirement
 3. **Security:** bandit + blocking dependency vulnerability scan (`scripts/check_dependency_vulnerabilities.py`)
 4. **Type checking:** mypy strict mode
 
@@ -210,7 +210,7 @@ pre-commit run --all-files
 python scripts/run_affected_tests.py
 python scripts/check_dependency_vulnerabilities.py
 pytest --cov=equinox --cov-report=term
-mypy src tests
+mypy src
 bandit -r src/equinox --severity-level=medium -s "B102,B113,B318,B608"
 ```
 
@@ -254,7 +254,7 @@ pytest --no-cov             # Fast tests
 
 ```bash
 pytest --cov=equinox --cov-report=html  # Full coverage
-mypy src tests                            # Type check
+mypy src                                  # Type check
 ```
 
 ### Run the App
@@ -291,7 +291,7 @@ pytest -k "my_test" # Specific test
 ## Version & Release Info
 
 - **Current Version:** `equinox.__version__` in `src/equinox/__init__.py` is authoritative — check there for the exact in-tree version
-- **Latest Changelog:** [changelog/CHANGELOG_v0.7.1.md](changelog/CHANGELOG_v0.7.1.md)
+- **Latest Changelog:** [changelog/](changelog/)
 - **Release History:** [changelog/](changelog/)
 
 ---
