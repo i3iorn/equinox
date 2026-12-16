@@ -1,12 +1,17 @@
-# Changelog — Equinox v0.9.2
+# Changelog — Equinox v0.9.3
 
 **Release Date:** December 16, 2026
 
 ## Overview
 
+> **Version note:** the 0.9.2 version number was skipped. It existed as a tag for
+> under an hour during a broken release run (promotion bumped past it; the tag was
+> withdrawn unreleased) - no 0.9.2 release was ever published. The changes listed
+> here shipped as 0.9.3.
+
 Release and CI correctness (ROADMAP section 4.2, findings P1-2, P1-3, P3-8, P3-9, P2-7): the CI gate is made honest, the release-promotion decision is tested and fail-fast, the schema reference is generated and permanently verified, and the docs stop lying about shortcuts, coverage, and commands.
 
-## [0.9.2] — 2026-12-16
+## [0.9.3] — 2026-12-16
 
 ### CI / Release Engineering
 
