@@ -3,11 +3,21 @@
 from __future__ import annotations
 
 import ast
+import pytest
 from pathlib import Path
-
 
 def _repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
+
+
+def _src_present() -> bool:
+    return (_repo_root() / "src" / "equinox").exists()
+
+
+_src_required = pytest.mark.skipif(
+    not _src_present(),
+    reason="source tree absent (release smoke test validates the installed wheel)",
+)
 
 
 def _read(path: Path) -> str:
@@ -29,6 +39,8 @@ def _imports(path: Path) -> list[str]:
     return found
 
 
+@_src_required
+@_src_required
 def test_request_service_modules_do_not_import_qt() -> None:
     requests_dir = _repo_root() / "src" / "equinox" / "application" / "requests"
     offenders = []
@@ -40,6 +52,8 @@ def test_request_service_modules_do_not_import_qt() -> None:
     assert not offenders, "Qt import leak in request services:\n" + "\n".join(offenders)
 
 
+@_src_required
+@_src_required
 def test_gui_boundary_modules_do_not_import_raw_storage_managers() -> None:
     root = _repo_root() / "src" / "equinox"
     guarded_modules = [
@@ -67,12 +81,16 @@ def test_gui_boundary_modules_do_not_import_raw_storage_managers() -> None:
     assert not offenders, "Raw storage import leak in GUI module:\n" + "\n".join(offenders)
 
 
+@_src_required
+@_src_required
 def test_collection_panel_does_not_reach_through_manager_db() -> None:
     actions_path = _repo_root() / "src" / "equinox" / "gui" / "collection_panel" / "actions.py"
     content = _read(actions_path)
     assert "mgr.db" not in content
 
 
+@_src_required
+@_src_required
 def test_plugin_modules_do_not_claim_hard_sandbox_isolation() -> None:
     plugin_manager = _repo_root() / "src" / "equinox" / "plugins" / "manager.py"
     plugin_security = _repo_root() / "src" / "equinox" / "plugins" / "security.py"
