@@ -195,11 +195,16 @@ jobs:
         if: steps.version.outputs.PROMOTE == 'true' && inputs.dry_run != true
         run: |
           set -euo pipefail
+          # Self-contained git identity: it is normally configured by the
+          # bump step, but that step is skipped whenever master's tree
+          # already carries the version (the common path) - without this,
+          # git tag fails with "empty ident name" (exit 128).
+          GIT_ID=(-c user.name="Hermes" -c user.email="dev@equinox.dev")
           TAG="v${{ steps.version.outputs.NEW_VERSION }}"
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
             echo "Tag $TAG already exists - skipping tag creation."
           else
-            git tag -a "$TAG" -m "Version ${{ steps.version.outputs.NEW_VERSION }}"
+            git "${GIT_ID[@]}" tag -a "$TAG" -m "Version ${{ steps.version.outputs.NEW_VERSION }}"
             git push origin "refs/tags/$TAG"
           fi
 
