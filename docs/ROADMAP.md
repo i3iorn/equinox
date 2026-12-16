@@ -232,12 +232,22 @@ Changes:
 - `.github/workflows/release-promotion.yml` (P1-3)
   - Replace `bc -l` string comparison with `python3` + `packaging.version`
     (or `sort -V`), in a small tested script (`scripts/compare_versions.py`).
-  - Define semantics explicitly:
-    - `dev > master` -> `NEW_VERSION = dev` (promotion)
-    - `dev == master` -> `NEW_VERSION = master patch+1` (bump)
-    - `dev < master` -> fail the workflow with an error (never silently no-op)
+  - Define semantics explicitly (as shipped in 0.9.2; amended after the
+    PR #115 merge exposed that a promotion MERGE commit already carries
+    dev's version in its tree, which the version-only comparison read as
+    "needs a bump" and produced an unreleasable 0.9.3):
+    - `dev > master` -> release dev's version (write the version to master
+      only if the merge did not already carry it)
+    - `dev == master` -> release the tree version if its tag does not exist
+      yet (the promotion-merge case); no-op if the tag exists (the tail)
+    - `dev < master` -> fail the workflow with an error (never silently
+      no-op)
+    - Tag existence - not commit subjects - decides "already released".
   - Guard the commit step: if no file changed, fail with a clear message
     instead of a silent no-op; tag only after a successful commit/push.
+  - Dispatch the release workflow with the `actions: write` permission
+    (GITHUB_TOKEN with `contents: write` alone gets HTTP 403 at
+    `gh workflow run` - after the bump and tag have already pushed).
   - Dry-run test: script unit tests for the three cases plus a workflow
     `workflow_dispatch` dry-run mode that prints computed version without
     committing.
