@@ -222,6 +222,13 @@ Changes:
     exists. Add a workflow-level test/script that fails if `ci-pass`'s needs
     can resolve to skipped on a PR.
   - Add `actionlint` to CI/pre-commit to lint workflow expressions.
+  - SHIPPED 0.9.2 (2026-12-16): the single documented policy exception is the
+    Python 3.13 test leg with `continue-on-error` - it segfaults in a CPython
+    GC pass with PyQt6 6.11 (issue **#112**, pre-existing environment drift,
+    reproduced on commits predating all current feature work; the leg still
+    runs and reports). `scripts/check_ci_workflow.py` enforces that the
+    exception stays documented with the #112 reference and that 3.13 stays in
+    the matrix; the exception must be removed when #112 is resolved.
 - `.github/workflows/release-promotion.yml` (P1-3)
   - Replace `bc -l` string comparison with `python3` + `packaging.version`
     (or `sort -V`), in a small tested script (`scripts/compare_versions.py`).
@@ -892,6 +899,8 @@ slice or GUI (2.0.0).
 | CLI: `db backup`, `db check` | new | 1.5.0 | R26 parity |
 | CLI: `plugin verify`, `plugin sign` | new | 1.10.0 | R26 parity |
 | GUI: panels, dialogs, themes, command palette, usage ranking | shipped | maintained through 1.x; native 2.0.0 | GUI |
+| CI gate: build on PRs, ci-pass needs all jobs, actionlint, workflow-gate checker | shipped 0.9.2 | maintained | - |
+| CI Python 3.13 matrix leg | shipped with `continue-on-error` (#112 GC segfault) | exception removed when #112 resolves (target 0.9.3) | - |
 | GUI accessibility + i18n | new | 2.0.0 | GUI |
 | Python API stability contract | n/a | frozen 1.0.0; frozen 1.x | replaced at 2.0.0 (D5) |
 | Native wheel `equinox-native` | new | 1.1.0 | R01+ |
@@ -951,6 +960,7 @@ in the relevant minor's changelog.
 | Plugin/script API break at 2.0 | Ecosystem disruption | Manifest v2 + migration guide at 1.10.0; deprecation warnings; D3/D4 decided with users' input by 1.10.0 |
 | Security regressions during rewrite | Vulnerabilities | Existing security suites mandatory per slice; bandit/audit gates remain; cargo-deny + cargo-audit from 1.1.0; SSRF/crypto slices require explicit review |
 | GUI rewrite scope (29.5k lines, 47%) | Largest single risk | Starts as spike 1.8.0; preview binary 1.10.0; only ships 2.0.0; parity checklist per panel; no GUI rewrite in slice budget |
+| Python 3.13 + PyQt6 GC segfault in test runs (#112) | 3.13 CI leg cannot gate merges; wheels on 3.13 risk the same crash at runtime | `continue-on-error` exception, kept documented and enforced by `scripts/check_ci_workflow.py` (0.9.2); bisect to the leaked-QObject graph; track upstream (CPython gc + PyQt6 sip); revisit at 0.9.3 and before 1.0.0 tags |
 
 ---
 
