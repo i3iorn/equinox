@@ -1,13 +1,22 @@
+# Dependabot: weekly dependency and action updates.
+#
+# target-branch: dev. Equinox is release-only through the dev -> master
+# promotion PR (see AGENTS.md): master must only ever change via the
+# promotion, so dependency PRs belong on dev where CI (including the full
+# test matrix) gates them before they ride the next promotion into master.
+# Bumping directly on master bypasses that gate and desyncs dev.
 version: 2
 updates:
   # Python dependencies: pyproject.toml constraints
   - package-ecosystem: pip
     directory: "/"
+    target-branch: "dev"
     schedule:
       interval: weekly
 
   # GitHub Actions used by the workflows
   - package-ecosystem: github-actions
     directory: "/"
+    target-branch: "dev"
     schedule:
       interval: weekly
