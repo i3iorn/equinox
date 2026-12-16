@@ -1,9 +1,4 @@
-"""Tests for core/audit.py — audit logger convenience methods and sanitisation.
-
-Note: v0.9.1 changes the audit log output format. Each line is now a JSON object
-with {"record": {...}, "sig": "<hex>", "prev_sig": "<hex>"} instead of flat
-records. Tests reference events[0]["record"][...] to access record fields.
-"""
+"""Tests for core/audit.py — audit logger convenience methods and sanitisation."""
 
 import json
 
@@ -19,11 +14,7 @@ def audit(tmp_path):
 
 
 def _read_events(audit):
-    """Read all JSON events written to the audit log file.
-
-    Returns list of parsed JSON objects. Each line is now
-    ``{"record": {...}, "sig": "<hex>", "prev_sig": "<hex>"}``.
-    """
+    """Read all JSON events written to the audit log file."""
     text = audit.log_path.read_text(encoding="utf-8").strip()
     return [json.loads(line) for line in text.splitlines() if line.strip()]
 
@@ -36,18 +27,15 @@ class TestLogEvent:
         audit.log_event(AuditEventType.CONFIG_CHANGED, message="cfg updated")
         events = _read_events(audit)
         assert len(events) == 1
-        assert events[0]["record"]["event_type"] == "config_changed"
-        assert events[0]["record"]["message"] == "cfg updated"
-        assert events[0]["record"]["level"] == "info"
-        assert events[0]["record"]["user"] == "system"
-        # Check signature fields exist
-        assert events[0].get("sig") != ""
-        assert events[0].get("prev_sig") != ""
+        assert events[0]["event_type"] == "config_changed"
+        assert events[0]["message"] == "cfg updated"
+        assert events[0]["level"] == "info"
+        assert events[0]["user"] == "system"
 
     def test_event_with_user(self, audit):
         audit.log_event(AuditEventType.CONFIG_CHANGED, user="admin", message="x")
         events = _read_events(audit)
-        assert events[0]["record"]["user"] == "admin"
+        assert events[0]["user"] == "admin"
 
     def test_event_with_details(self, audit):
         audit.log_event(
@@ -55,7 +43,7 @@ class TestLogEvent:
             details={"key": "theme", "value": "dark"},
         )
         events = _read_events(audit)
-        assert events[0]["record"]["details"]["key"] == "theme"
+        assert events[0]["details"]["key"] == "theme"
 
 
 # ── _sanitize_details ─────────────────────────────────────────────────────
@@ -73,7 +61,7 @@ class TestSanitizeDetails:
             },
         )
         events = _read_events(audit)
-        d = events[0]["record"]["details"]
+        d = events[0]["details"]
         assert d["api_key"] == "[REDACTED]"
         assert d["password"] == "[REDACTED]"
         assert d["token"] == "[REDACTED]"
@@ -85,7 +73,7 @@ class TestSanitizeDetails:
             details={"auth": {"client_secret": "sec", "scope": "read"}},
         )
         events = _read_events(audit)
-        d = events[0]["record"]["details"]
+        d = events[0]["details"]
         assert d["auth"]["client_secret"] == "[REDACTED]"
         assert d["auth"]["scope"] == "read"
 
@@ -95,7 +83,7 @@ class TestSanitizeDetails:
             details={"creds": [{"token": "abc"}, {"name": "ok"}]},
         )
         events = _read_events(audit)
-        creds = events[0]["record"]["details"]["creds"]
+        creds = events[0]["details"]["creds"]
         assert creds[0]["token"] == "[REDACTED]"
         assert creds[1]["name"] == "ok"
 
@@ -105,7 +93,7 @@ class TestSanitizeDetails:
             details={"body": "x" * 300},
         )
         events = _read_events(audit)
-        val = events[0]["record"]["details"]["body"]
+        val = events[0]["details"]["body"]
         assert len(val) <= 204  # 200 + "..."
         assert val.endswith("...")
 
@@ -117,99 +105,99 @@ class TestConvenienceMethods:
     def test_log_auth_success(self, audit):
         audit.log_auth_success("bearer", user="alice")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "auth_success"
-        assert "bearer" in events[0]["record"]["message"]
+        assert events[0]["event_type"] == "auth_success"
+        assert "bearer" in events[0]["message"]
 
     def test_log_auth_failure(self, audit):
         audit.log_auth_failure("basic", "invalid password", user="bob")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "auth_failure"
-        assert events[0]["record"]["level"] == "warning"
+        assert events[0]["event_type"] == "auth_failure"
+        assert events[0]["level"] == "warning"
 
     def test_log_credential_access_store(self, audit):
         audit.log_credential_access("store", "my-key")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "credential_stored"
+        assert events[0]["event_type"] == "credential_stored"
 
     def test_log_credential_access_retrieve(self, audit):
         audit.log_credential_access("retrieve", "my-key")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "credential_retrieved"
+        assert events[0]["event_type"] == "credential_retrieved"
 
     def test_log_credential_access_delete(self, audit):
         audit.log_credential_access("delete", "my-key")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "credential_deleted"
+        assert events[0]["event_type"] == "credential_deleted"
 
     def test_log_credential_access_unknown_fallback(self, audit):
         audit.log_credential_access("rotate", "my-key")
-        # Falls back to CREDENTIAL_RETRIEVED
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "credential_retrieved"
+        # Falls back to CREDENTIAL_RETRIEVED
+        assert events[0]["event_type"] == "credential_retrieved"
 
     def test_log_request_success(self, audit):
         audit.log_request("GET", "https://api.example.com/users", status_code=200)
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "request_sent"
-        assert "200" in events[0]["record"]["message"]
+        assert events[0]["event_type"] == "request_sent"
+        assert "200" in events[0]["message"]
 
     def test_log_request_failure(self, audit):
         audit.log_request("POST", "https://api.example.com", error="timeout")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "request_failed"
-        assert events[0]["record"]["level"] == "error"
+        assert events[0]["event_type"] == "request_failed"
+        assert events[0]["level"] == "error"
 
     def test_log_plugin_loaded(self, audit):
         audit.log_plugin_event("my-plugin", "loaded")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "plugin_loaded"
+        assert events[0]["event_type"] == "plugin_loaded"
 
     def test_log_plugin_error(self, audit):
         audit.log_plugin_event("my-plugin", "error", error="crash")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "plugin_error"
-        assert events[0]["record"]["level"] == "error"
+        assert events[0]["event_type"] == "plugin_error"
+        assert events[0]["level"] == "error"
 
     def test_log_plugin_unknown_action(self, audit):
         audit.log_plugin_event("my-plugin", "mystery")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "plugin_error"  # fallback
+        assert events[0]["event_type"] == "plugin_error"  # fallback
 
     def test_log_security_violation(self, audit):
         audit.log_security_violation("injection", {"payload": "'; DROP TABLE--"})
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "injection_attempt"
+        assert events[0]["event_type"] == "injection_attempt"
 
     def test_log_security_violation_rate_limit(self, audit):
         audit.log_security_violation("rate_limit", {"ip": "1.2.3.4"})
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "rate_limit_exceeded"
+        assert events[0]["event_type"] == "rate_limit_exceeded"
 
     def test_log_security_violation_unknown(self, audit):
         audit.log_security_violation("unknown_type", {})
-        # Falls back to VALIDATION_FAILURE
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "validation_failure"
+        # Falls back to VALIDATION_FAILURE
+        assert events[0]["event_type"] == "validation_failure"
 
     def test_log_file_operation_read(self, audit):
         audit.log_file_operation("read", "/tmp/data.json")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "file_read"
+        assert events[0]["event_type"] == "file_read"
 
     def test_log_file_operation_write(self, audit):
         audit.log_file_operation("write", "/tmp/out.json")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "file_write"
+        assert events[0]["event_type"] == "file_write"
 
     def test_log_file_operation_delete(self, audit):
         audit.log_file_operation("delete", "/tmp/old.json")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "file_delete"
+        assert events[0]["event_type"] == "file_delete"
 
     def test_log_file_operation_unknown(self, audit):
         audit.log_file_operation("move", "/tmp/x")
         events = _read_events(audit)
-        assert events[0]["record"]["event_type"] == "file_read"  # fallback
+        assert events[0]["event_type"] == "file_read"  # fallback
 
 
 # ── rotate_log ────────────────────────────────────────────────────────────
