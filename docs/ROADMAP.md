@@ -589,6 +589,9 @@ Features (Python, independent of slices):
 - Headless CLI toolkit: `equinox run <collection>` (collection runner MVP,
   environment selection, exit codes for CI), `equinox import <file>` and
   `equinox export <collection>`; JUnit XML report option.
+- Response JSON tree context menu: right-click a node to copy its value,
+  its key, or its JSON path (`$.data.items[0].name`, JSONPath-style; issue
+  #113).
 - URL/cURL parity fixes surfaced by the new native parsers.
 
 Exit gate: SSRF/validation security tests pass in both modes; fuzz corpus
@@ -830,6 +833,7 @@ slice or GUI (2.0.0).
 | Collection variables, global variables, variable groups | shipped | native 1.6.0 | R14 |
 | `{{VAR}}` interpolation and variable references | shipped | native 1.3.0 | R07 |
 | Response viewer: JSON tree, syntax highlighting, search | shipped | native JSON 1.1.0; GUI 2.0.0 | R01; GUI |
+| Response JSON tree context menu (copy value/key/JSON path) | new | 1.2.0 | GUI |
 | Code generation: curl, Python, JS, Go, PHP, Ruby, HAR | shipped | native 1.3.0 | R09 |
 | Assertions | shipped | extended operators 1.3.0; native 1.3.0 | R08 |
 | Captures/extraction | shipped | capture post-processors 1.3.0; native 1.3.0 | R08 |
