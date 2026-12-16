@@ -30,7 +30,7 @@ jobs:
     name: Build Distribution
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The version is read statically from equinox.__version__ (attr,
           # not setuptools-scm), so full history is unnecessary.
@@ -38,7 +38,7 @@ jobs:
           ref: ${{ inputs.tag || github.ref_name }}
 
       - name: Set up Python ${{ env.PYTHON_DEFAULT }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_DEFAULT }}
           cache: pip
@@ -75,13 +75,13 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
           ref: ${{ inputs.tag || github.ref_name }}
 
       - name: Set up Python ${{ env.PYTHON_DEFAULT }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ env.PYTHON_DEFAULT }}
           cache: pip
@@ -131,7 +131,7 @@ jobs:
     # wanted, create the environment in repo settings with required
     # reviewers and re-add the key.
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 1
           ref: ${{ inputs.tag || github.ref_name }}
