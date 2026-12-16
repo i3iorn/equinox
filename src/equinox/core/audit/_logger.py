@@ -116,9 +116,9 @@ class AuditLogger:
         # Sign the record and chain it to the previous signature
         prev_sig = self._prev_sig
         try:
-            sig = self.signer.sign(prev_sig, json.dumps(record, ensure_ascii=False))
+            sig = self.signer.sign(prev_sig, json.dumps(record, ensure_ascii=False, default=str))
             entry = {"record": record, "sig": sig, "prev_sig": prev_sig}
-            log_line = json.dumps(entry, ensure_ascii=False)
+            log_line = json.dumps(entry, ensure_ascii=False, default=str)
             # Update chain tracking
             with self._sig_lock:
                 self._prev_sig = sig
@@ -127,7 +127,7 @@ class AuditLogger:
             # (fail-open for writing, but verifier will fail closed)
             record["signature_algorithm"] = "NONE"
             entry = {"record": record, "sig": "", "prev_sig": ""}
-            log_line = json.dumps(entry, ensure_ascii=False)
+            log_line = json.dumps(entry, ensure_ascii=False, default=str)
             self._signature_algorithm = "NONE"
 
         # Log as JSON

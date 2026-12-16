@@ -57,6 +57,17 @@ class TestLogEvent:
         events = _read_events(audit)
         assert events[0]["record"]["details"]["key"] == "theme"
 
+    def test_non_serializable_details_are_stringified(self, audit):
+        """Non-JSON-serializable details must not break the audit chain (v0.9.1)."""
+        sentinel = object()
+        audit.log_event(AuditEventType.SETTINGS_UPDATED, details={"obj": sentinel})
+        events = _read_events(audit)
+        record = events[0]["record"]
+        # Value is written as a string; record stays signed (chain intact)
+        assert isinstance(record["details"]["obj"], str)
+        assert events[0]["sig"] != ""
+        assert record["signature_algorithm"] == "HMAC-SHA256"
+
 
 # ── _sanitize_details ─────────────────────────────────────────────────────
 
