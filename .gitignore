@@ -85,3 +85,7 @@ plugins/*/
 .cache/
 .aider*
 /.claude/agent-memory/clean-code-refactorer/MEMORY.md
+
+# Generated security reports (CI artifacts only, ROADMAP P3-9)
+bandit-report.json
+bandit-ci.json
