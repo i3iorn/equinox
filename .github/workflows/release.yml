@@ -5,6 +5,16 @@ on:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"        # e.g. v1.2.3
       - "v[0-9]+.[0-9]+.[0-9]+-rc*"    # e.g. v1.2.3-rc1
+  workflow_dispatch:
+    # The promotion workflow pushes the tag with GITHUB_TOKEN, and GitHub
+    # does not run tag-triggered workflows for token pushes - so the
+    # promotion dispatches this workflow explicitly (workflow_dispatch is
+    # the documented exception). The tag input is required there.
+    inputs:
+      tag:
+        description: "Tag to build and publish (e.g. v0.9.2)"
+        required: false
+        type: string
 
 permissions:
   contents: write   # Needed to create GitHub Releases
@@ -22,7 +32,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # Required so setuptools-scm can infer the version
+          # The version is read statically from equinox.__version__ (attr,
+          # not setuptools-scm), so full history is unnecessary.
+          fetch-depth: 1
+          ref: ${{ inputs.tag || github.ref_name }}
 
       - name: Set up Python ${{ env.PYTHON_DEFAULT }}
         uses: actions/setup-python@v5
@@ -44,12 +57,16 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dist-${{ github.ref_name }}
+          name: dist-${{ inputs.tag || github.ref_name }}
           path: dist/
           retention-days: 7
 
   # ──────────────────────────────────────────────────────────────────────────
-  # Run the full test suite against the built wheel
+  # Smoke-test the built wheel - WITHOUT the source tree shadowing it.
+  # The previous version installed the wheel and then `pip install -e .`,
+  # which made every import resolve to the editable source, so the wheel was
+  # never actually exercised. tests/conftest.py also force-inserts src/ into
+  # sys.path, so the checkout's src/ is removed after the wheel install.
   # ──────────────────────────────────────────────────────────────────────────
   test-release:
     name: Smoke-test Release Wheel
@@ -59,6 +76,9 @@ jobs:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ inputs.tag || github.ref_name }}
 
       - name: Set up Python ${{ env.PYTHON_DEFAULT }}
         uses: actions/setup-python@v5
@@ -74,18 +94,28 @@ jobs:
       - name: Download built wheel
         uses: actions/download-artifact@v4
         with:
-          name: dist-${{ github.ref_name }}
+          name: dist-${{ inputs.tag || github.ref_name }}
           path: dist/
 
-      - name: Install from wheel + dev extras
+      - name: Install the wheel (never editable)
         run: |
           python -m pip install --upgrade pip
-          # Install the wheel itself, then dev extras from pyproject.toml
           pip install dist/*.whl
-          pip install -e ".[dev]"
+          # Test-only dependencies (NOT the package: the wheel above is what
+          # we are validating). conftest.py builds a QApplication and the
+          # core suite needs hypothesis/benchmark; addopts also implies
+          # pytest-cov.
+          pip install pytest pytest-cov pytest-benchmark pytest-asyncio anyio hypothesis PyQt6
+          # conftest.py injects src/ into sys.path; remove it so every
+          # `import equinox` resolves to the installed wheel.
+          rm -rf src/
+          python -c "import equinox, pathlib; print('equinox from:', pathlib.Path(equinox.__file__).resolve()); assert 'site-packages' in str(equinox.__file__)"
 
-      - name: Run full test suite
-        run: pytest -q --no-cov
+      - name: Run core test suite against the wheel
+        run: pytest tests/core -q --no-cov
+
+      - name: CLI entry point works
+        run: equinox --help
 
   # ──────────────────────────────────────────────────────────────────────────
   # Create a GitHub Release carrying the built artifacts
@@ -102,11 +132,14 @@ jobs:
     # reviewers and re-add the key.
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          ref: ${{ inputs.tag || github.ref_name }}
 
       - name: Download built artifacts
         uses: actions/download-artifact@v4
         with:
-          name: dist-${{ github.ref_name }}
+          name: dist-${{ inputs.tag || github.ref_name }}
           path: dist/
 
       # NOTE: There is deliberately no PyPI publish step.
@@ -126,18 +159,23 @@ jobs:
           # v0.5.0 and v0.5.0-rc1 resolve to CHANGELOG_v0.5.0.md.
           VERSION="${GITHUB_REF_NAME#v}"
           CHANGELOG_FILE="changelog/CHANGELOG_v${VERSION%%-*}.md"
-          # Fallback to the newest changelog if this version has no entry.
-          if [ ! -f "$CHANGELOG_FILE" ]; then
-            CHANGELOG_FILE=$(ls changelog/CHANGELOG_v*.md 2>/dev/null | sort -V | tail -1)
-          fi
           if [ -f "$CHANGELOG_FILE" ]; then
             echo "Using changelog: $CHANGELOG_FILE"
-            echo "BODY<<CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
-            cat "$CHANGELOG_FILE" >> "$GITHUB_OUTPUT"
-            echo "CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
+          elif [[ "$VERSION" == *-* ]]; then
+            # Pre-release tags may fall back to the newest changelog: an rc
+            # often shares its changelog with the upcoming stable release.
+            CHANGELOG_FILE=$(ls changelog/CHANGELOG_v*.md 2>/dev/null | sort -V | tail -1)
+            echo "Pre-release without its own changelog - falling back to $CHANGELOG_FILE"
           else
-            echo "BODY=No changelog entry found for ${GITHUB_REF_NAME}." >> "$GITHUB_OUTPUT"
+            # Stable tags must have their own entry: silently publishing a
+            # different version's notes hid missing changelogs for years
+            # (v0.9.0's release carried the v0.7-era text).
+            echo "::error::missing changelog entry for ${GITHUB_REF_NAME}: $CHANGELOG_FILE"
+            exit 1
           fi
+          echo "BODY<<CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
+          cat "$CHANGELOG_FILE" >> "$GITHUB_OUTPUT"
+          echo "CHANGELOG_EOF" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
         env:
