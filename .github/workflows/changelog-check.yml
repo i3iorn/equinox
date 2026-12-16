@@ -35,7 +35,7 @@ jobs:
       - name: Verify version consistency
         run: |
           VERSION=${{ steps.version.outputs.version }}
-          CHANGELOG_VERSION=$(grep -o 'v[0-9]\+\.[0-9]\+\.[0-9]\+' "changelog/CHANGELOG_v${VERSION}.md" | head -1)
+          CHANGELOG_VERSION=$(grep -o 'v[0-9]\+\.[0-9]\+\.[0-9]\+' "changelog/CHANGELOG_v${VERSION}.md" | head -1 | sed 's/^v//')
           if [ "$CHANGELOG_VERSION" != "$VERSION" ]; then
             echo "Changelog version $CHANGELOG_VERSION does not match source version $VERSION"
             exit 1
