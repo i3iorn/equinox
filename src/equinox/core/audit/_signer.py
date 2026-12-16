@@ -46,12 +46,10 @@ class AuditSigner:
             if len(raw) < 32:
                 raise SecurityError("Audit master key has insufficient entropy")
 
-            return crypto.HKDF(
-                algorithm=crypto.hashes.SHA256(),
-                length=32,
-                salt=None,
-                info=b"equinox:audit-signing:v1",
-            ).derive(raw)
+            # Use canonical derive_key for audit signing (salt=None, purpose-specific)
+            return crypto.derive_key(
+                raw, b"equinox:audit-signing:v1", length=32
+            )
 
         except Exception as exc:
             logger.exception("Audit signing key generation failed")

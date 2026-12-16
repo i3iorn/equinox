@@ -9,8 +9,11 @@ It is intentionally designed so that PyQt is not required for CLI-only operation
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import click
 
+from equinox.core.audit._verifier import verify_audit_log
 from equinox.security.secrets_password import rotate_all_secrets
 
 
@@ -65,6 +68,31 @@ def rotate_secrets(db_path: str, new_password: str | None) -> None:
         click.echo(f"Error: {exc}", err=True)
         raise SystemExit(1)
     click.echo("Secret rotation completed.")
+
+
+@main.group()
+def audit() -> None:
+    """Audit log verification and management."""
+    pass
+
+
+@audit.command()
+@click.argument("log_path", type=click.Path(exists=True, path_type=Path))
+@click.option(
+    "--allow-unsigned",
+    is_flag=True,
+    default=False,
+    help="Accept unsigned legacy records (default: fail closed).",
+)
+def verify(log_path: Path, allow_unsigned: bool) -> None:
+    """Verify the integrity of an audit log file."""
+    result = verify_audit_log(log_path, allow_unsigned=allow_unsigned)
+    if result:
+        click.echo("Audit log verification: PASSED")
+        raise SystemExit(0)
+    else:
+        click.echo("Audit log verification: FAILED", err=True)
+        raise SystemExit(1)
 
 
 def main_entry() -> None:
