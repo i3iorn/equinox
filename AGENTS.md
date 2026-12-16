@@ -50,7 +50,11 @@ python scripts/run_affected_tests.py
 
 ## Database & Migrations — Do Not Skip
 
-**Never modify `schema.sql` directly.** The authoritative schema is the cumulative result of all migrations in `MIGRATIONS`. schema.sql is reference only.
+**Never hand-edit `src/equinox/storage/schema.sql`.** It is a GENERATED
+reference: regenerate it from the cumulative migrations with
+`python scripts/generate_schema_reference.py` (verify-only:
+`--check`). `tests/storage/test_schema_reference_sync.py` fails when the
+file drifts from the migrated schema. schema.sql is reference only.
 
 - Add new `Migration` entry to `storage/migrations.py` with next version number (currently **v25**).
 - Use `CREATE TABLE IF NOT EXISTS` or `ALTER TABLE ADD COLUMN` (runner auto-skips if exists via PRAGMA table_info check).

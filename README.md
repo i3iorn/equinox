@@ -4,7 +4,7 @@ Equinox is a secure, local-first API testing tool with GUI and CLI workflows. Bu
 
 > **Getting started?** See [WORKFLOW.md](WORKFLOW.md) for a complete documentation map and quick navigation guide.
 >
-> **Latest release notes:** [changelog/CHANGELOG_v0.7.1.md](changelog/CHANGELOG_v0.7.1.md) ([full history](changelog/))
+> **Release notes:** [changelog/](changelog/)
 
 ## Highlights
 
@@ -105,9 +105,9 @@ python -m equinox.gui.app
 ```
 
 **Keyboard Shortcuts (v0.4.3+):**
-- `Ctrl+1`–`Ctrl+8`: Navigate between sidebar tabs
-- `Ctrl+R`: Send request (with focus on request panel)
-- `Ctrl+/`: Open command palette
+- `Alt+1`–`Alt+6`: Switch between sidebar tabs (Collections, History, Variables, Logs, Cookies, WebSocket)
+- `Ctrl+Enter`: Send request (with focus on request panel)
+- `Ctrl+K`: Open command palette
 
 ### CLI
 
@@ -132,9 +132,9 @@ Run the local quality gate before opening a PR (matches `pyproject.toml` configu
 
 ```bash
 pre-commit run --all-files
-ruff check .
-ruff format --check .
-mypy src tests
+ruff check src/ tests/
+ruff format --check src/ tests/
+mypy src
 pytest
 bandit -r src/equinox --severity-level=medium -s "B102,B113,B318,B608"
 python scripts/check_dependency_vulnerabilities.py
@@ -167,7 +167,7 @@ pytest --cov=equinox --cov-report=html
 open htmlcov/index.html
 
 # Check type hints
-mypy src tests
+mypy src
 
 # Run security scan
 bandit -r src/equinox --severity-level=medium -s "B102,B113,B318,B608"
@@ -278,7 +278,7 @@ def reset_history_capture():
 
 ### Keyboard Shortcuts Don't Work in Text Fields
 
-**Symptom:** `Ctrl+1` selects all text instead of switching tabs
+**Symptom:** `Alt+1` selects text in a field instead of switching tabs
 
 **Solution:** Keyboard shortcuts only activate when focus is on the main window. Click a neutral area (tab bar, status bar) before using navigation shortcuts. This is intentional to prevent conflicts with text editing.
 

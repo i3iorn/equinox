@@ -88,9 +88,9 @@ python scripts/check_dependency_vulnerabilities.py
 Or run individual checks:
 
 ```bash
-ruff check .              # Linting
-ruff format --check .     # Format check
-mypy src tests            # Type checking
+ruff check src/ tests/    # Linting
+ruff format --check src/ tests/  # Format check
+mypy src                  # Type checking
 pytest                    # Tests (fast run)
 pytest -v --cov=equinox  # Tests with coverage (slower)
 python scripts/check_dependency_vulnerabilities.py  # Dependency CVE gate
@@ -169,7 +169,7 @@ All changes involving user input or data handling must:
 
 ### Test Coverage
 
-- Minimum **87% coverage** (enforced by CI)
+- Minimum **74% coverage** (enforced by CI; see `fail_under` in pyproject.toml)
 - New features must have corresponding tests
 - Security/validation changes must have focused tests
 
@@ -257,7 +257,7 @@ When opening a PR, include:
 4. **Checklist:**
    - [ ] Tests pass locally (`pytest --cov=equinox`)
    - [ ] Pre-commit passes (`pre-commit run --all-files`)
-   - [ ] Type hints are correct (`mypy src tests`)
+   - [ ] Type hints are correct (`mypy src`)
    - [ ] Security implications considered (secrets not logged, inputs validated)
    - [ ] Dependency vulnerabilities pass (`python scripts/check_dependency_vulnerabilities.py`)
    - [ ] Changelog/docs updated (if user-facing)

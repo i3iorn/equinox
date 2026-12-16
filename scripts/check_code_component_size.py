@@ -58,6 +58,10 @@ def safe_len(node):
 def analyze_file(path: Path) -> FileReport:
     source = path.read_text(encoding="utf-8-sig")
     tree = ast.parse(source)
+    # P3-8: annotate parent classes BEFORE reading node.parent_class below;
+    # without this the attribute never exists and class-method violations
+    # were reported as "None.method".
+    annotate_parents(tree)
     module_lines = len(source.splitlines())
 
     classes = []

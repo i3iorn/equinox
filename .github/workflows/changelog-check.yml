@@ -2,19 +2,24 @@ name: Changelog Check
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # Release-PR gate only: the changelog contract (file exists for
+    # __version__, non-empty, version-consistent) applies to PRs into
+    # master - i.e. the dev -> master promotion PR. Dev-bound feature PRs
+    # don't change the released version, and the check is trivially green
+    # for them.
+    branches: [master]
 
 jobs:
   changelog:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Get version from __init__.py
         id: version
         run: |
           VERSION=$(grep '__version__' src/equinox/__init__.py | cut -d '"' -f2)
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Verify changelog file exists for version
         run: |

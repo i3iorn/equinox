@@ -153,3 +153,26 @@ repos:
         pass_filenames: false
         stages: [pre-push]
         exclude: ^tests/
+
+  # ── Workflow linting (ROADMAP P1-2) ─────────────────────────────────────────
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+
+  # ── Documentation drift guards (ROADMAP P2-7) ───────────────────────────────
+  - repo: local
+    hooks:
+      - id: docs-claims
+        name: "Check: docs contain no known-stale claims"
+        entry: python scripts/check_docs_claims.py
+        language: python
+        pass_filenames: false
+        files: ^(README\.md|CONTRIBUTING\.md|WORKFLOW\.md|DEVELOPMENT\.md)$
+
+      - id: ci-workflow-gate
+        name: "Check: CI workflow gate invariants"
+        entry: python scripts/check_ci_workflow.py
+        language: python
+        pass_filenames: false
+        files: ^(\.github/workflows/.*\.yml|scripts/check_ci_workflow\.py)$

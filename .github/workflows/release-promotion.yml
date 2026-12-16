@@ -4,6 +4,11 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Compute the promotion decision without committing or tagging"
+        type: boolean
+        default: false
 
 concurrency:
   group: release-promotion
@@ -13,8 +18,8 @@ permissions:
   contents: write
 
 jobs:
-  version-bump:
-    name: Bump Version
+  promote:
+    name: Promote / bump version
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,6 +37,13 @@ jobs:
         id: version
         run: |
           set -euo pipefail
+          # One self-contained script: GitHub interpolates dollar-brace
+          # expressions BEFORE the step runs, so a step cannot read its own
+          # outputs - the previous split version self-referenced the version
+          # step's outputs inside this same step and would have compared
+          # empty strings. Everything (git reads, tail-guard, decision)
+          # happens here and all outputs are written at once
+          # (actionlint-checked).
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import re
           import subprocess
@@ -55,27 +67,55 @@ jobs:
 
           master = read_version("HEAD")
           dev = read_version("refs/remotes/origin/dev")
-          tm = tuple(int(x) for x in master.split("."))
-          td = tuple(int(x) for x in dev.split("."))
+          subject = subprocess.run(
+              ["git", "log", "-1", "--format=%s"],
+              check=True, capture_output=True, text=True,
+          ).stdout.strip()
 
-          if td > tm:
-              # dev moved ahead of master: promote dev's version.
-              new, promote = dev, "true"
-          elif td == tm:
-              # Versions equal: cut the next patch release from master.
-              new, promote = f"{tm[0]}.{tm[1]}.{tm[2] + 1}", "true"
+          promote, decision, new_version, skip_reason = "false", "", "", ""
+
+          if dev == master and subject.startswith("chore(release): bump version to"):
+              # Tail-guard: the bump commit produced by the previous run
+              # lands on master and re-triggers this workflow. Bumping again
+              # would cut a new release on every promotion forever.
+              skip_reason = "promotion-tail"
           else:
-              # dev behind master (release already cut): nothing to promote.
-              new, promote = master, "false"
+              # Decision lives in scripts/compare_versions.py (ROADMAP P1-3):
+              #   dev >  master -> promote dev's version
+              #   dev == master -> bump master patch +1
+              #   dev <  master -> FAIL (never silently no-op)
+              proc = subprocess.run(
+                  ["python3", "scripts/compare_versions.py", master, dev],
+                  capture_output=True, text=True,
+              )
+              if proc.returncode != 0:
+                  # compare_versions prints its own ::error:: annotation.
+                  raise SystemExit(proc.stderr or f"::error::compare_versions exited {proc.returncode}")
+              fields = dict(
+                  line.split("=", 1) for line in proc.stdout.splitlines() if "=" in line
+              )
+              decision = fields["DECISION"]
+              new_version = fields["NEW_VERSION"]
+              promote = "true"
 
-          print(f"NEW_VERSION={new}")
           print(f"MASTER_VERSION={master}")
           print(f"DEV_VERSION={dev}")
+          print(f"DECISION={decision}")
+          print(f"NEW_VERSION={new_version}")
           print(f"PROMOTE={promote}")
+          if skip_reason:
+              print(f"SKIP_REASON={skip_reason}")
           PY
 
+      - name: Report dry-run decision
+        if: inputs.dry_run == true
+        run: |
+          echo "Dry run (no commit, tag, or release dispatch):"
+          echo "  master=${{ steps.version.outputs.MASTER_VERSION }} dev=${{ steps.version.outputs.DEV_VERSION }}"
+          echo "  decision=${{ steps.version.outputs.DECISION }} new_version=${{ steps.version.outputs.NEW_VERSION }}"
+
       - name: Update version on master and push
-        if: steps.version.outputs.PROMOTE == 'true'
+        if: steps.version.outputs.PROMOTE == 'true' && inputs.dry_run != true
         run: |
           set -euo pipefail
           NEW_VERSION="${{ steps.version.outputs.NEW_VERSION }}"
@@ -104,6 +144,12 @@ jobs:
               raise SystemExit("::error::version replacement failed")
           path.write_text(new_text, encoding="utf-8")
           PY
+          # Guard the commit step (ROADMAP P1-3): the bump must actually
+          # change the file - fail loudly instead of committing a no-op.
+          if git diff --quiet -- src/equinox/__init__.py; then
+            echo "::error::version bump produced no change (file already at $NEW_VERSION?)" >&2
+            exit 1
+          fi
           git config user.name "Hermes"
           git config user.email "dev@equinox.dev"
           git add src/equinox/__init__.py
@@ -111,7 +157,7 @@ jobs:
           git push origin HEAD:master
 
       - name: Create and push release tag
-        if: steps.version.outputs.PROMOTE == 'true'
+        if: steps.version.outputs.PROMOTE == 'true' && inputs.dry_run != true
         run: |
           set -euo pipefail
           TAG="v${{ steps.version.outputs.NEW_VERSION }}"
@@ -122,7 +168,20 @@ jobs:
             git push origin "refs/tags/$TAG"
           fi
 
-      - name: Report no-op
+      # The tag is pushed with GITHUB_TOKEN, and GitHub does NOT run
+      # tag-triggered workflows for token pushes - release.yml would never
+      # fire on its own. workflow_dispatch is the documented exception, so
+      # dispatch it explicitly with the fresh tag (ROADMAP P1-3).
+      - name: Dispatch release workflow
+        if: steps.version.outputs.PROMOTE == 'true' && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.version.outputs.NEW_VERSION }}"
+          gh workflow run release.yml --ref "$TAG" -f tag="$TAG"
+          echo "Dispatched release.yml for $TAG"
+
+      - name: Report skip
         if: steps.version.outputs.PROMOTE == 'false'
         run: |
-          echo "master (${{ steps.version.outputs.MASTER_VERSION }}) is at or ahead of dev (${{ steps.version.outputs.DEV_VERSION }}) - nothing to promote."
+          echo "Nothing to promote: master (${{ steps.version.outputs.MASTER_VERSION }}) equals dev and the previous run's bump commit triggered this run (promotion tail)."
