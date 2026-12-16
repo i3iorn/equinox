@@ -101,6 +101,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install dist/*.whl
+          # The wheel's runtime dependencies (httpx, cryptography, etc.) are
+          # normally pulled in by pip install, but this CI runner sometimes
+          # leaves them out — explicitly install the declared deps so the
+          # core suite and vault tests can import what they need.
+          pip install httpx click PyQt6 cryptography jsonpath-ng websockets pyyaml python-dotenv certifi urlps
           # Test-only dependencies (NOT the package: the wheel above is what
           # we are validating). conftest.py builds a QApplication and the
           # core suite needs hypothesis/benchmark; addopts also implies
