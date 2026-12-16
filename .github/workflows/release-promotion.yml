@@ -3,74 +3,126 @@ name: Release Promotion (master)
 on:
   push:
     branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: release-promotion
+  cancel-in-progress: false
 
 permissions:
   contents: write
-
-env:
-  PYTHON_DEFAULT: "3.11"
 
 jobs:
   version-bump:
     name: Bump Version
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0  # Fetch full history for git operations
+          fetch-depth: 1
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ env.PYTHON_DEFAULT }}
-          cache: pip
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+      # The push checkout only creates refs/remotes/origin/* for other
+      # branches; reading dev needs an explicit fetch (the old
+      # `git show refs/heads/dev:...` failed with "invalid object name").
+      - name: Fetch dev ref
+        run: git fetch --no-tags origin +refs/heads/dev:refs/remotes/origin/dev
 
       - name: Compute new version
         id: version
         run: |
-          # Read master version
-          MASTER_VERSION=$(grep -E "^__version__ =" src/equinox/__init__.py | awk -F'= ' '{print $2}' | tr -d '"')
+          set -euo pipefail
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import re
+          import subprocess
 
-          # Read dev version from dev branch
-          DEV_VERSION=$(git show refs/heads/dev:src/equinox/__init__.py | grep -E "^__version__ =" | awk -F'= ' '{print $2}' | tr -d '"')
+          def read_version(ref: str) -> str:
+              blob = subprocess.run(
+                  ["git", "show", f"{ref}:src/equinox/__init__.py"],
+                  check=True,
+                  capture_output=True,
+                  text=True,
+              ).stdout
+              # Tolerant match: a line corrupted by the old sed (stray
+              # trailing quote) must still parse; the bump step normalizes
+              # the whole line afterwards.
+              m = re.search(r'^__version__ = "(\d+\.\d+\.\d+)"', blob, re.M)
+              if not m:
+                  raise SystemExit(
+                      f"::error::cannot parse __version__ on {ref} - refusing to guess"
+                  )
+              return m.group(1)
 
-          # Parse versions
-          MASTER_MAJOR=$(echo $MASTER_VERSION | cut -d. -f1)
-          MASTER_MINOR=$(echo $MASTER_VERSION | cut -d. -f2)
-          MASTER_PATCH=$(echo $MASTER_VERSION | cut -d. -f3)
+          master = read_version("HEAD")
+          dev = read_version("refs/remotes/origin/dev")
+          tm = tuple(int(x) for x in master.split("."))
+          td = tuple(int(x) for x in dev.split("."))
 
-          DEV_MAJOR=$(echo $DEV_VERSION | cut -d. -f1)
-          DEV_MINOR=$(echo $DEV_VERSION | cut -d. -f2)
-          DEV_PATCH=$(echo $DEV_VERSION | cut -d. -f3)
+          if td > tm:
+              # dev moved ahead of master: promote dev's version.
+              new, promote = dev, "true"
+          elif td == tm:
+              # Versions equal: cut the next patch release from master.
+              new, promote = f"{tm[0]}.{tm[1]}.{tm[2] + 1}", "true"
+          else:
+              # dev behind master (release already cut): nothing to promote.
+              new, promote = master, "false"
 
-          # Compare versions
-          if [[ $(echo "$DEV_VERSION > $MASTER_VERSION" | bc -l) -eq 1 ]]; then
-              NEW_VERSION=$DEV_VERSION
-          elif [[ $(echo "$DEV_VERSION == $MASTER_VERSION" | bc -l) -eq 1 ]]; then
-              NEW_VERSION=$(echo "$MASTER_VERSION" | awk -F. -v p=$MASTER_PATCH '{print $1"."$2"."($p+1)}')
-          else
-              NEW_VERSION=$MASTER_VERSION
-          fi
+          print(f"NEW_VERSION={new}")
+          print(f"MASTER_VERSION={master}")
+          print(f"DEV_VERSION={dev}")
+          print(f"PROMOTE={promote}")
+          PY
 
-          echo "NEW_VERSION=$NEW_VERSION" >> $GITHUB_OUTPUT
-          echo "MASTER_VERSION=$MASTER_VERSION" >> $GITHUB_OUTPUT
-          echo "DEV_VERSION=$DEV_VERSION" >> $GITHUB_OUTPUT
-
-      - name: Update version in __init__.py
+      - name: Update version on master and push
+        if: steps.version.outputs.PROMOTE == 'true'
         run: |
-          sed -i "s/__version__ = \"[0-9.]*/__version__ = \"${{ steps.version.outputs.NEW_VERSION }}\"/" src/equinox/__init__.py
+          set -euo pipefail
+          NEW_VERSION="${{ steps.version.outputs.NEW_VERSION }}"
+          python3 - "$NEW_VERSION" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          path = Path("src/equinox/__init__.py")
+          version = sys.argv[1]
+          text = path.read_text(encoding="utf-8")
+          # Rewrite the ENTIRE version line: heals a previously corrupted
+          # line (stray trailing quote) and can never leave one behind the
+          # way the old sed did (its pattern excluded the closing quote
+          # while the replacement included it).
+          new_text, n = re.subn(
+              r"^__version__ = .*$",
+              lambda _: f'__version__ = "{version}"',
+              text,
+              count=1,
+              flags=re.M,
+          )
+          if n != 1:
+              raise SystemExit("::error::__version__ line not found")
+          if f'__version__ = "{version}"' not in new_text:
+              raise SystemExit("::error::version replacement failed")
+          path.write_text(new_text, encoding="utf-8")
+          PY
           git config user.name "Hermes"
           git config user.email "dev@equinox.dev"
           git add src/equinox/__init__.py
-          git commit -m "chore(release): bump version to ${{ steps.version.outputs.NEW_VERSION }}"
-          git push origin master
+          git commit -m "chore(release): bump version to $NEW_VERSION"
+          git push origin HEAD:master
 
-      - name: Create and push tag
+      - name: Create and push release tag
+        if: steps.version.outputs.PROMOTE == 'true'
         run: |
-          git tag -a "v${{ steps.version.outputs.NEW_VERSION }}" -m "Version ${{ steps.version.outputs.NEW_VERSION }}"
-          git push origin master --tags
+          set -euo pipefail
+          TAG="v${{ steps.version.outputs.NEW_VERSION }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists - skipping tag creation."
+          else
+            git tag -a "$TAG" -m "Version ${{ steps.version.outputs.NEW_VERSION }}"
+            git push origin "refs/tags/$TAG"
+          fi
+
+      - name: Report no-op
+        if: steps.version.outputs.PROMOTE == 'false'
+        run: |
+          echo "master (${{ steps.version.outputs.MASTER_VERSION }}) is at or ahead of dev (${{ steps.version.outputs.DEV_VERSION }}) - nothing to promote."
