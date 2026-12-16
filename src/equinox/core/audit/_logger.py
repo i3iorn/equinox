@@ -122,7 +122,7 @@ class AuditLogger:
             # Update chain tracking
             with self._sig_lock:
                 self._prev_sig = sig
-        except Exception as e:
+        except Exception:
             # If signing fails (e.g., no key available), write unsigned record
             # (fail-open for writing, but verifier will fail closed)
             record["signature_algorithm"] = "NONE"

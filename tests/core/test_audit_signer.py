@@ -148,7 +148,9 @@ class TestAuditVerifierSigned:
         _write_raw_line(log_path, {"record": record1, "sig": s1, "prev_sig": GENESIS_SIGNATURE})
 
         # Tamper: change record content of the same line
-        _write_raw_line(log_path, {"record": {"test": 999}, "sig": s1, "prev_sig": GENESIS_SIGNATURE})
+        _write_raw_line(
+            log_path, {"record": {"test": 999}, "sig": s1, "prev_sig": GENESIS_SIGNATURE}
+        )
 
         verifier = AuditVerifier(log_path, signer=signer)
         assert not verifier.verify_chain()
@@ -172,7 +174,9 @@ class TestAuditVerifierSigned:
     def test_verify_signed_log_without_signer_fails_closed(self, tmp_path):
         """Signed record present but no signer → fail closed."""
         log_path = Path(tmp_path) / "audit.log"
-        _write_raw_line(log_path, {"record": {"test": 1}, "sig": "a" * 64, "prev_sig": GENESIS_SIGNATURE})
+        _write_raw_line(
+            log_path, {"record": {"test": 1}, "sig": "a" * 64, "prev_sig": GENESIS_SIGNATURE}
+        )
 
         verifier = AuditVerifier(log_path, signer=None)
         assert not verifier.verify_chain()
@@ -213,13 +217,17 @@ class TestVerifyAuditLogPublicAPI:
         _write_raw_line(log_path, {"record": record, "sig": s1, "prev_sig": GENESIS_SIGNATURE})
 
         # Tamper: change record content
-        _write_raw_line(log_path, {"record": {"test": 999}, "sig": s1, "prev_sig": GENESIS_SIGNATURE})
+        _write_raw_line(
+            log_path, {"record": {"test": 999}, "sig": s1, "prev_sig": GENESIS_SIGNATURE}
+        )
 
         assert verify_audit_log(log_path) is False
 
     def test_verify_audit_log_without_key_for_signed_record_fails_closed(self, tmp_path):
         log_path = Path(tmp_path) / "audit.log"
-        _write_raw_line(log_path, {"record": {"test": 1}, "sig": "a" * 64, "prev_sig": GENESIS_SIGNATURE})
+        _write_raw_line(
+            log_path, {"record": {"test": 1}, "sig": "a" * 64, "prev_sig": GENESIS_SIGNATURE}
+        )
 
         with patch("equinox.core.audit._verifier.AuditSigner") as mock:
             mock.side_effect = RuntimeError("key unavailable")

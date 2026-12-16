@@ -47,9 +47,7 @@ class AuditSigner:
                 raise SecurityError("Audit master key has insufficient entropy")
 
             # Use canonical derive_key for audit signing (salt=None, purpose-specific)
-            return crypto.derive_key(
-                raw, b"equinox:audit-signing:v1", length=32
-            )
+            return crypto.derive_key(raw, b"equinox:audit-signing:v1", length=32)
 
         except Exception as exc:
             logger.exception("Audit signing key generation failed")

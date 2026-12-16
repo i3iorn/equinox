@@ -107,7 +107,9 @@ class AuditVerifier:
                             )
                             tampered = True
                             # Continue to verify remaining signatures but chain is broken
-                            prev_sig = record_prev_sig  # Use the record's claimed prev_sig for next check
+                            prev_sig = (
+                                record_prev_sig  # Use the record's claimed prev_sig for next check
+                            )
 
                         # Verify signature
                         record_json = json.dumps(record, ensure_ascii=False)
