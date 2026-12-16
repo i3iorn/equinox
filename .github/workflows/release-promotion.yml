@@ -16,6 +16,10 @@ concurrency:
 
 permissions:
   contents: write
+  # gh workflow run (the release dispatch) needs the Actions write scope;
+  # contents alone gives HTTP 403 "Resource not accessible by integration"
+  # at the dispatch step - after the bump and tag have already pushed.
+  actions: write
 
 jobs:
   promote:
@@ -67,41 +71,72 @@ jobs:
 
           master = read_version("HEAD")
           dev = read_version("refs/remotes/origin/dev")
-          subject = subprocess.run(
-              ["git", "log", "-1", "--format=%s"],
+
+          # Tag-existence decides whether master's tree version was already
+          # released - commit subjects are not reliable for this (a promotion
+          # MERGE commit carries dev's version in its tree while its subject
+          # is "Merge pull request ...", which is not the release tail).
+          # Case: PR #115 merged with dev at 0.9.2; the old subject-based
+          # guard saw dev == master(tree) + non-bump subject and bumped to
+          # 0.9.3 - a version with no changelog - instead of releasing 0.9.2.
+          tag = f"v{master}"
+          ls = subprocess.run(
+              ["git", "ls-remote", "--tags", "origin", f"refs/tags/{tag}"],
               check=True, capture_output=True, text=True,
-          ).stdout.strip()
+          )
+          tag_exists = bool(ls.stdout.strip())
 
           promote, decision, new_version, skip_reason = "false", "", "", ""
+          write_version = "false"
 
-          if dev == master and subject.startswith("chore(release): bump version to"):
-              # Tail-guard: the bump commit produced by the previous run
-              # lands on master and re-triggers this workflow. Bumping again
-              # would cut a new release on every promotion forever.
-              skip_reason = "promotion-tail"
-          else:
-              # Decision lives in scripts/compare_versions.py (ROADMAP P1-3):
-              #   dev >  master -> promote dev's version
-              #   dev == master -> bump master patch +1
-              #   dev <  master -> FAIL (never silently no-op)
-              proc = subprocess.run(
-                  ["python3", "scripts/compare_versions.py", master, dev],
-                  capture_output=True, text=True,
+          # Core compare lives in scripts/compare_versions.py (ROADMAP P1-3,
+          # unit-tested): dev > master -> promote, dev == master -> bump,
+          # dev < master -> FAIL. The workflow layers the release gate on
+          # top: a version is RELEASED (tagged + dispatched) only when its
+          # tag does not exist yet.
+          proc = subprocess.run(
+              ["python3", "scripts/compare_versions.py", master, dev],
+              capture_output=True, text=True,
+          )
+          if proc.returncode != 0:
+              # compare_versions prints its own ::error:: annotation
+              # (dev behind master is a hard failure, never a silent no-op).
+              raise SystemExit(
+                  proc.stderr or f"::error::compare_versions exited {proc.returncode}"
               )
-              if proc.returncode != 0:
-                  # compare_versions prints its own ::error:: annotation.
-                  raise SystemExit(proc.stderr or f"::error::compare_versions exited {proc.returncode}")
-              fields = dict(
-                  line.split("=", 1) for line in proc.stdout.splitlines() if "=" in line
-              )
-              decision = fields["DECISION"]
-              new_version = fields["NEW_VERSION"]
+          fields = dict(
+              line.split("=", 1) for line in proc.stdout.splitlines() if "=" in line
+          )
+          decision = fields["DECISION"]
+
+          if decision == "promote":
+              # dev moved ahead of master's tree: bring the version over
+              # (the bump step is skipped when the merge already carried it)
+              # and release dev's version.
               promote = "true"
+              decision = "release"
+              new_version = fields["NEW_VERSION"]
+              if new_version != master:
+                  write_version = "true"
+          elif decision == "bump":
+              # dev == master tree. If the tag is missing, this tree IS the
+              # release candidate (promotion merge): release it as-is, no
+              # bump. If the tag exists, the release already happened - this
+              # run is the tail (e.g. triggered by the version write itself)
+              # and must stop.
+              if tag_exists:
+                  decision = "noop"
+                  skip_reason = f"{tag} already released"
+              else:
+                  promote = "true"
+                  decision = "release"
+                  new_version = master
 
           print(f"MASTER_VERSION={master}")
           print(f"DEV_VERSION={dev}")
           print(f"DECISION={decision}")
           print(f"NEW_VERSION={new_version}")
+          print(f"WRITE_VERSION={write_version}")
           print(f"PROMOTE={promote}")
           if skip_reason:
               print(f"SKIP_REASON={skip_reason}")
@@ -115,7 +150,7 @@ jobs:
           echo "  decision=${{ steps.version.outputs.DECISION }} new_version=${{ steps.version.outputs.NEW_VERSION }}"
 
       - name: Update version on master and push
-        if: steps.version.outputs.PROMOTE == 'true' && inputs.dry_run != true
+        if: steps.version.outputs.WRITE_VERSION == 'true' && inputs.dry_run != true
         run: |
           set -euo pipefail
           NEW_VERSION="${{ steps.version.outputs.NEW_VERSION }}"
@@ -184,4 +219,4 @@ jobs:
       - name: Report skip
         if: steps.version.outputs.PROMOTE == 'false'
         run: |
-          echo "Nothing to promote: master (${{ steps.version.outputs.MASTER_VERSION }}) equals dev and the previous run's bump commit triggered this run (promotion tail)."
+          echo "Nothing to release: master's tree version v${{ steps.version.outputs.MASTER_VERSION }} is already tagged and released (${{ steps.version.outputs.SKIP_REASON }})."
